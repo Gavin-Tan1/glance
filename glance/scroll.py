@@ -1,4 +1,9 @@
-"""Scroll injection via ydotool (works under Wayland, unlike pyautogui)."""
+"""Scroll injection via ydotool (works under Wayland, unlike pyautogui).
+
+Some distro builds of ydotool ship without a `wheel` subcommand, so this sends
+repeated arrow-key presses instead of a real mouse-wheel event. It scrolls
+line-by-line in most apps, which is close enough for this use case.
+"""
 
 import shutil
 import subprocess
@@ -11,11 +16,12 @@ class ScrollInjector:
         self.step_lines = step_lines
         if shutil.which("ydotool") is None:
             raise RuntimeError(
-                "ydotool not found. Install it and start ydotoold — see README for setup."
+                "ydotool not found. Install it and start ydotoold, see README for setup."
             )
 
     def scroll(self, direction: ScrollDirection) -> None:
         if direction == ScrollDirection.NONE:
             return
-        amount = self.step_lines * direction.value
-        subprocess.run(["ydotool", "wheel", "--", "0", str(amount)], check=False)
+        key = "down" if direction == ScrollDirection.DOWN else "up"
+        sequence = [key] * self.step_lines
+        subprocess.run(["ydotool", "key", "--key-delay", "10", *sequence], check=False)

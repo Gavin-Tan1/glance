@@ -39,12 +39,22 @@ Eye/pupil gaze was part of the original idea, but it got cut: using gaze as a sc
    sudo apt install ydotool   # Debian/Ubuntu
    ```
 
-3. Start the `ydotoold` daemon and make sure your user can talk to it. `ydotool` sends input through the `uinput` kernel interface, so you typically need to be in the `input` group (or run the daemon with appropriate permissions):
+3. `ydotool` sends input through the `uinput` kernel interface, and `/dev/uinput` is root-only by default. Add yourself to the `input` group and add a udev rule so the device is group-writable:
 
    ```
    sudo usermod -aG input $USER   # log out and back in after this
+   echo 'KERNEL=="uinput", GROUP="input", MODE="0660"' | sudo tee /etc/udev/rules.d/80-uinput.rules
+   sudo udevadm control --reload-rules
+   sudo udevadm trigger --name-match=uinput
+   ```
+
+   Then start the daemon:
+
+   ```
    ydotoold &
    ```
+
+   Note: on some `ydotool` builds, `ydotool wheel` doesn't exist. glance scrolls by sending arrow-key presses instead (`ydotool key down` / `ydotool key up`), which works just as well in practice.
 
 4. The first time you run glance, it downloads MediaPipe's face landmark model (a few MB) to `~/.cache/glance/` and keeps it there for next time.
 
