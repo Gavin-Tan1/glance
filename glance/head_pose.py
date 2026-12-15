@@ -47,7 +47,26 @@ def estimate_pitch_deg(face_landmarks, frame_width: int, frame_height: int) -> f
         return None
 
     rotation_mat, _ = cv2.Rodrigues(rotation_vec)
-    projection_mat = np.hstack((rotation_mat, np.zeros((3, 1))))
-    euler_angles = cv2.decomposeProjectionMatrix(projection_mat)[6]
-    pitch = float(euler_angles[0][0])
-    return pitch
+
+    # Extract Euler angles directly from the rotation matrix via atan2, rather
+    # than cv2.decomposeProjectionMatrix: its RQ decomposition is numerically
+    # unstable here and intermittently flips the pitch to its ~180-degree
+    # mirror (e.g. reporting -171 instead of 9), even for a near-static face.
+    sy = np.sqrt(rotation_mat[0, 0] ** 2 + rotation_mat[1, 0] ** 2)
+    if sy < 1e-6:
+        pitch = np.degrees(np.arctan2(-rotation_mat[1, 2], rotation_mat[1, 1]))
+    else:
+        pitch = np.degrees(np.arctan2(rotation_mat[2, 1], rotation_mat[2, 2]))
+
+    # The model's object-space axes (y-up, z-toward-viewer) are 180 degrees
+    # rotated about x from OpenCV's camera axes (y-down, z-into-scene), so a
+    # person facing the camera normally comes out near +-180 degrees here
+    # rather than near 0. That puts neutral right on atan2's wrap boundary,
+    # where a tiny real head movement flips the sign and looks like huge
+    # noise. Re-center so neutral is near 0 and the wrap sits at the back of
+    # the head, well outside any pose this app ever sees.
+    pitch -= 180.0
+    if pitch < -180.0:
+        pitch += 360.0
+
+    return float(pitch)
